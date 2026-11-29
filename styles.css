@@ -155,15 +155,9 @@ h1, h2 {
   line-height: 1.02;
   letter-spacing: -0.035em;
 }
-.rotator { min-height: 2.04em; }
-.rot-text { white-space: pre-wrap; }
-.caret {
-  display: inline-block; width: .08em; height: .82em; margin-left: .06em;
-  vertical-align: -0.04em; background: #0a5fd1;
-  animation: caret 1s steps(1) infinite;
-}
-@keyframes caret { 50% { opacity: 0; } }
 .lead { margin-top: 24px; color: var(--muted); font-size: 18px; max-width: 44ch; }
+.inline-link { color: var(--fg); border-bottom: 1px solid currentColor; padding-bottom: 1px; white-space: nowrap; transition: color .25s; }
+.inline-link:hover { color: #0a5fd1; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; margin-top: 36px; }
 
 .facts { margin-top: 34px; max-width: 580px; }
@@ -244,5 +238,4 @@ kbd {
 @media (prefers-reduced-motion: reduce) {
   .panel.is-active .rise { animation: none; }
   body { transition: none; }
-  .caret { animation: none; }
 }
