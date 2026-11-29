@@ -63,8 +63,9 @@
       float s = length(p) - 0.72;
       vec3 q = p;
       q.xy *= rot(0.38);
-      vec2 ring = vec2(length(q.xz) - 1.18, q.y);
-      float r = length(ring * vec2(1.0, 6.0)) / 6.0 - 0.035;
+      // exact distance to a thin rounded-rectangle ring (no step starvation near its plane)
+      vec2 ring = abs(vec2(length(q.xz) - 1.18, q.y)) - vec2(0.2, 0.022);
+      float r = length(max(ring, 0.0)) + min(max(ring.x, ring.y), 0.0) - 0.012;
       return min(s, r);
     }
 
@@ -110,20 +111,24 @@
       vec2 uv = (suv - uOffset.xy) / uOffset.z;
       vec3 ro = vec3(0.0, 0.0, 3.1);
       vec3 rd = normalize(vec3(uv, -1.45));
-      float t = 0.0;
+      float t = 0.0, d = 1.0;
       bool hit = false;
-      for (int i = 0; i < 90; i++) {
-        float d = map(ro + rd * t);
+      for (int i = 0; i < 120; i++) {
+        d = map(ro + rd * t);
         if (d < 0.0015) { hit = true; break; }
         t += d;
         if (t > 6.0) break;
       }
+      // Thin, conservative SDFs (the planet ring) can run out of steps while
+      // still converging; count those as hits so they don't leave holes.
+      if (!hit && t < 6.0 && d < 0.02) hit = true;
       if (hit) {
         vec3 p = ro + rd * t;
         vec3 nn = normal(p);
         vec3 l = normalize(vec3(-0.6, 0.75, 0.55));
         float dif = max(dot(nn, l), 0.0);
-        float rim = pow(1.0 - max(dot(nn, -rd), 0.0), 2.2);
+        // clamp: pow() of a tiny negative base is NaN in GLSL and leaves holes
+        float rim = pow(clamp(1.0 - dot(nn, -rd), 0.0, 1.0), 2.2);
         float ao = clamp(map(p + nn * 0.08) / 0.08, 0.0, 1.0);
         float obj = (0.12 + 0.62 * dif + 0.4 * rim) * (0.55 + 0.45 * ao);
         lum = max(lum, clamp(obj, 0.0, 1.0));
@@ -135,46 +140,64 @@
   const DISPLAY = `
     precision highp float;
     uniform vec2 uRes, uMousePx;
-    uniform float uTime, uCell, uAscii, uGlitch, uGlyphs, uDpr;
+    uniform float uTime, uCell, uAscii, uGlitch, uGlyphs, uDpr, uCurve, uCrt;
     uniform vec3 uInk;
     uniform sampler2D uLum, uAtlas;
 
     float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    float lumAt(vec2 px) { return texture2D(uLum, px / uRes).r; }
 
-    void main() {
+    // Ink coverage (0..1) of the dot / glyph / cursor-pixel pattern at a screen position.
+    float inkAt(vec2 frag) {
       float cs = uCell;
-      vec2 cell = floor(gl_FragCoord.xy / cs);
+      vec2 cell = floor(frag / cs);
       vec2 center = (cell + 0.5) * cs;
-
-      // light horizontal tearing during transitions
       float row = hash(vec2(cell.y, floor(uTime * 16.0)));
       center.x += (row - 0.5) * uGlitch * cs * 6.0 * step(0.8, hash(vec2(cell.y * 1.7, 3.0)));
-
-      float lum = texture2D(uLum, center / uRes).r;
-      vec2 local = fract(gl_FragCoord.xy / cs) - 0.5;
-
-      // halftone dot: radius follows luminance
+      float lum = lumAt(center);
+      vec2 local = fract(frag / cs) - 0.5;
       float r = sqrt(lum) * 0.62;
       float dotv = 1.0 - smoothstep(r - 0.09, r + 0.09, length(local));
-
-      // ascii glyph (transitions only)
       float idx = floor(clamp(lum * 1.2, 0.0, 0.999) * uGlyphs);
       float glyph = texture2D(uAtlas, vec2((idx + local.x + 0.5) / uGlyphs, local.y + 0.5)).r;
       float ink = mix(dotv, glyph, uAscii);
-
-      // flickering square pixels around the cursor
       float md = length(center - uMousePx) / (110.0 * uDpr);
       float near = 1.0 - smoothstep(0.0, 1.0, md);
       float sq = step(max(abs(local.x), abs(local.y)), 0.4);
       float flick = step(0.45, hash(cell + floor(uTime * 9.0)));
       ink = max(ink, sq * flick * near * (0.35 + lum));
-
-      // pointillist dissolve
       ink *= step(uGlitch * 0.4, hash(cell * 1.31 + floor(uTime * 14.0)));
+      return ink;
+    }
 
-      // whisper of CRT scanlines
-      float a = ink * (0.9 + 0.1 * sin(gl_FragCoord.y * 3.14159 / uDpr));
-      gl_FragColor = vec4(uInk * a, a);
+    void main() {
+      // CRT glass curvature (barrel distortion)
+      vec2 uv = gl_FragCoord.xy / uRes;
+      vec2 cc = uv - 0.5;
+      vec2 ca = cc * vec2(uRes.x / uRes.y, 1.0);
+      cc *= 1.0 + uCurve * dot(ca, ca);
+      uv = cc + 0.5;
+      if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) { gl_FragColor = vec4(0.0); return; }
+      vec2 frag = uv * uRes;
+
+      // chromatic aberration, stronger towards the edges
+      float ab = (0.5 + 2.2 * length(cc)) * uDpr * uCrt;
+      vec3 ink3 = vec3(inkAt(frag + vec2(ab, 0.0)), inkAt(frag), inkAt(frag - vec2(ab, 0.0)));
+
+      // phosphor glow bleeding from neighbouring cells
+      float o = uCell * 1.5;
+      float glow = (lumAt(frag + vec2(o, 0.0)) + lumAt(frag - vec2(o, 0.0)) +
+                    lumAt(frag + vec2(0.0, o)) + lumAt(frag - vec2(0.0, o))) * 0.25 * 0.2;
+
+      // scanlines, a slow rolling bright band and a faint flicker
+      float scan = 1.0 - uCrt * 0.22 * (0.5 - 0.5 * sin(frag.y * 3.14159 / uDpr)); // 2 css px period
+      float bx = (fract(uv.y + uTime * 0.06) - 0.5) * 9.0;
+      float band = exp(-bx * bx);
+      float flicker = 0.985 + 0.015 * sin(uTime * 57.0);
+      ink3 = clamp(ink3 * scan * (1.0 + 0.14 * uCrt * band) * flicker + glow * uCrt, 0.0, 1.0);
+
+      float a = max(ink3.r, max(ink3.g, ink3.b));
+      gl_FragColor = vec4(uInk * ink3, a);
     }
   `;
 
@@ -233,7 +256,7 @@
   const smooth = (t) => t * t * (3 - 2 * t);
   const lerp = (a, b, k) => a + (b - a) * k;
 
-  window.createDither = function (canvas, { onMouse, shape = 0, ink = [0.1, 0.35, 0.85] } = {}) {
+  window.createDither = function (canvas, { onMouse, shape = 0, ink = [0.1, 0.35, 0.85], crt = 1 } = {}) {
     const gl = canvas.getContext("webgl", { antialias: false, alpha: true, premultipliedAlpha: true });
     if (!gl) return null;
 
@@ -261,6 +284,7 @@
       mouse: [0, 0], mouseTarget: [0, 0], mousePx: [-9999, -9999],
       offset: [0, 0, 0.6], offsetTarget: [0, 0, 0.6],
       ink: [...ink], inkTarget: [...ink],
+      crt: crt, crtTarget: crt,
     };
     document.fonts?.ready.then(() => {
       gl.deleteTexture(state.atlas);
@@ -305,20 +329,27 @@
       gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
     }
 
+    let lastFrame = performance.now();
     function frame(now) {
+      const dt = Math.min(0.25, Math.max(0, (now - lastFrame) / 1000));
+      lastFrame = now;
       const time = reduced ? 6 : now / 1000;
       let p = Math.min((now - state.t0) / state.dur, 1);
       if (reduced) p = 1;
       if (p >= 1 && state.from !== state.to) state.from = state.to;
       const mix = state.from === state.to ? 0 : smooth(p);
-      const bump = Math.sin(Math.PI * p);
+      // Exactly 0 once settled: sin(PI) is ~1e-16, which still lets the dropout hash punch holes.
+      const bump = p >= 1 ? 0 : Math.sin(Math.PI * p);
 
-      const k = reduced ? 1 : 0.06;
-      for (let i = 0; i < 2; i++) state.mouse[i] = lerp(state.mouse[i], state.mouseTarget[i], 0.05);
+      // Frame-rate independent easing (≈ 0.06 / 0.05 per frame at 60 fps).
+      const k = reduced ? 1 : 1 - Math.pow(0.0245, dt);
+      const km = 1 - Math.pow(0.046, dt);
+      for (let i = 0; i < 2; i++) state.mouse[i] = lerp(state.mouse[i], state.mouseTarget[i], km);
       for (let i = 0; i < 3; i++) {
         state.offset[i] = lerp(state.offset[i], state.offsetTarget[i], k);
         state.ink[i] = lerp(state.ink[i], state.inkTarget[i], k);
       }
+      state.crt = lerp(state.crt, state.crtTarget, k);
       onMouse?.(state.mouse);
 
       // Pass 1: shade into low-res texture
@@ -347,6 +378,8 @@
       gl.uniform2f(du.uMousePx, ...state.mousePx);
       gl.uniform1f(du.uTime, time);
       gl.uniform1f(du.uDpr, state.dpr);
+      gl.uniform1f(du.uCurve, state.w < 900 * state.dpr ? 0.05 : 0.08);
+      gl.uniform1f(du.uCrt, state.crt);
       gl.uniform1f(du.uCell, BASE_CELL * state.dpr * (1 + 1.6 * bump));
       gl.uniform1f(du.uAscii, Math.min(1, bump * 1.3));
       gl.uniform1f(du.uGlitch, bump);
@@ -376,6 +409,7 @@
       },
       setLayout(x, y, scale) { state.offsetTarget = [x, y, scale]; },
       setInk(rgb) { state.inkTarget = rgb; },
+      setCrt(v) { state.crtTarget = v; },
     };
   };
 })();

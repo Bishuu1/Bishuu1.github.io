@@ -123,6 +123,8 @@ works.forEach((a, i) => {
 
 // ---------- 3D dots ----------
 const INK = { light: [0.04, 0.37, 0.82], blue: [0.93, 0.96, 1.0] };
+// CRT effect strength per theme: full on blue, softer on light so text stays readable.
+const CRT = { light: 0.4, blue: 1 };
 // Which 3D shape each panel shows (indices into dither.shapes):
 // home = planet, about = gyroid, work = metaballs, contact = mandelbulb.
 const SHAPE_FOR = [3, 1, 2, 0];
@@ -130,6 +132,7 @@ const firstPanel = Math.max(0, [...document.querySelectorAll(".panel")].findInde
 const dither = window.createDither?.(document.getElementById("gl"), {
   shape: SHAPE_FOR[firstPanel],
   ink: INK[document.querySelectorAll(".panel")[firstPanel].dataset.theme],
+  crt: CRT[document.querySelectorAll(".panel")[firstPanel].dataset.theme],
 });
 
 function layoutFor(i) {
@@ -140,7 +143,7 @@ function layoutFor(i) {
   // x positions are in uv units where the shorter side spans 1.
   const at = (fx) => (fx - 0.5) * aspect;
   switch (i) {
-    case 0:
+    case 0: return [at(0.9), -0.3, 0.68]; // planet: bleeding off the bottom-right corner
     case 1: {
       // Fit the shape in the free space right of the text column.
       // A scale of 1 draws the shape roughly 0.95 * viewport-height wide.
@@ -148,14 +151,14 @@ function layoutFor(i) {
       const free = w - textRight - 24;
       const scale = Math.max(0.3, Math.min(0.62, free / (0.95 * h)));
       const cx = textRight + 24 + Math.max(free, scale * 0.95 * h) / 2;
-      return [at(cx / w), i === 1 ? 0.02 : 0, scale];
+      return [at(cx / w), 0.02, scale];
     }
     case 2: { // sit inside the project card
       const r = document.querySelector(".card").getBoundingClientRect();
       const cx = (r.left + r.width / 2) / w, cy = (r.top + r.height / 2) / h;
       return [at(cx), (0.5 - cy), (r.height / h) * 0.75];
     }
-    default: return [at(0.82), -0.22, 0.95];
+    default: return [at(0.72), 0.0, 0.62]; // mandelbulb: centred in the right half
   }
 }
 function applyLayout() {
@@ -178,6 +181,7 @@ function go(i, { push = true } = {}) {
   if (dither) {
     dither.setShape(SHAPE_FOR[i]);
     dither.setInk(INK[theme]);
+    dither.setCrt(CRT[theme]);
     requestAnimationFrame(applyLayout); // after the panel is laid out
     figEl.textContent = `FIG.0${i + 1} ${dither.shapes[SHAPE_FOR[i]]}`;
   }

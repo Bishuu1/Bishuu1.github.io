@@ -52,6 +52,30 @@ body::after {
 }
 
 a { color: inherit; text-decoration: none; }
+
+/* ---------- old TV: rounded tube, bezel, vignette, scanlines, glass ---------- */
+.crt { position: fixed; inset: 0; z-index: 3; pointer-events: none; }
+.crt::before {
+  content: ""; position: absolute; inset: 0;
+  background:
+    repeating-linear-gradient(to bottom, rgba(0, 0, 0, .05) 0 1px, transparent 1px 2px),
+    radial-gradient(ellipse at 50% 50%, transparent 55%, rgba(0, 0, 0, .2) 100%);
+}
+.crt::after {
+  content: ""; position: absolute; inset: 7px;
+  border-radius: 30px / 38px;
+  background: radial-gradient(120% 70% at 22% 6%, rgba(255, 255, 255, .12), transparent 45%);
+  box-shadow:
+    0 0 0 80px #0b0d17,                      /* bezel */
+    inset 0 0 50px 10px rgba(0, 0, 0, .22),  /* tube edge darkening */
+    inset 0 0 3px 1px rgba(0, 0, 0, .4);
+}
+body[data-theme="light"] .crt::before {
+  background:
+    repeating-linear-gradient(to bottom, rgba(0, 0, 0, .022) 0 1px, transparent 1px 2px),
+    radial-gradient(ellipse at 50% 50%, transparent 55%, rgba(0, 0, 0, .14) 100%);
+}
+h1, h2 { text-shadow: 1px 0 rgba(255, 0, 80, .2), -1px 0 rgba(0, 170, 255, .2); }
 ::selection { background: #0a5fd1; color: #fff; }
 
 #gl {
@@ -200,7 +224,15 @@ h1, h2 {
 }
 
 /* contact (blue theme) */
-.columns { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; align-self: center; }
+.columns {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 32px; align-self: center;
+  padding: 26px 28px; border-radius: 18px;
+  background: linear-gradient(160deg, rgba(255,255,255,.78), rgba(255,255,255,.5));
+  border: 1px solid var(--line);
+  box-shadow: 0 30px 60px -40px rgba(14,18,32,.4);
+  backdrop-filter: blur(10px);
+}
+body[data-theme="blue"] .columns { background: rgba(255,255,255,.08); }
 .columns h3 { font-size: 13px; font-weight: 500; color: var(--muted); margin-bottom: 14px; }
 .columns a { display: block; font-size: 17px; padding: 5px 0; transition: opacity .25s, transform .3s var(--ease); }
 .columns a:hover { opacity: .7; transform: translateX(3px); }
@@ -222,6 +254,7 @@ kbd {
 
 /* ---------- mobile ---------- */
 @media (max-width: 860px) {
+  .crt::after { inset: 4px; border-radius: 18px / 22px; }
   .app { height: auto; min-height: 100svh; overflow: visible; }
   .top { grid-template-columns: 1fr auto; row-gap: 14px; }
   .tabs { grid-column: 1 / -1; order: 3; gap: 22px; }
