@@ -122,8 +122,15 @@ works.forEach((a, i) => {
 });
 
 // ---------- 3D dots ----------
-const dither = window.createDither?.(document.getElementById("gl"));
 const INK = { light: [0.04, 0.37, 0.82], blue: [0.93, 0.96, 1.0] };
+// Which 3D shape each panel shows (indices into dither.shapes):
+// home = planet, about = gyroid, work = metaballs, contact = mandelbulb.
+const SHAPE_FOR = [3, 1, 2, 0];
+const firstPanel = Math.max(0, [...document.querySelectorAll(".panel")].findIndex((p) => "#" + p.id === location.hash));
+const dither = window.createDither?.(document.getElementById("gl"), {
+  shape: SHAPE_FOR[firstPanel],
+  ink: INK[document.querySelectorAll(".panel")[firstPanel].dataset.theme],
+});
 
 function layoutFor(i) {
   const w = innerWidth, h = innerHeight;
@@ -148,7 +155,7 @@ function layoutFor(i) {
       const cx = (r.left + r.width / 2) / w, cy = (r.top + r.height / 2) / h;
       return [at(cx), (0.5 - cy), (r.height / h) * 0.75];
     }
-    default: return [at(0.82), -0.22, 0.95];
+    default: return [at(0.97), -0.36, 0.65]; // contact: tucked bottom-right, clear of the links
   }
 }
 function applyLayout() {
@@ -169,10 +176,10 @@ function go(i, { push = true } = {}) {
   document.body.dataset.theme = theme;
   document.querySelector('meta[name="theme-color"]').content = theme === "blue" ? "#0a5fd1" : "#f1f2f4";
   if (dither) {
-    dither.setShape(i);
+    dither.setShape(SHAPE_FOR[i]);
     dither.setInk(INK[theme]);
     requestAnimationFrame(applyLayout); // after the panel is laid out
-    figEl.textContent = `FIG.0${i + 1} ${dither.shapes[i]}`;
+    figEl.textContent = `FIG.0${i + 1} ${dither.shapes[SHAPE_FOR[i]]}`;
   }
   scrambleIn(panel);
   const url = new URL(location.href);

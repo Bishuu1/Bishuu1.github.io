@@ -233,7 +233,7 @@
   const smooth = (t) => t * t * (3 - 2 * t);
   const lerp = (a, b, k) => a + (b - a) * k;
 
-  window.createDither = function (canvas, { onMouse } = {}) {
+  window.createDither = function (canvas, { onMouse, shape = 0, ink = [0.1, 0.35, 0.85] } = {}) {
     const gl = canvas.getContext("webgl", { antialias: false, alpha: true, premultipliedAlpha: true });
     if (!gl) return null;
 
@@ -257,10 +257,10 @@
     const state = {
       atlas: makeAtlas(gl),
       w: 0, h: 0, lw: 0, lh: 0, dpr: 1,
-      from: 0, to: 0, t0: performance.now() - 650, dur: 1300,
+      from: shape, to: shape, t0: performance.now() - 650, dur: 1300,
       mouse: [0, 0], mouseTarget: [0, 0], mousePx: [-9999, -9999],
       offset: [0, 0, 0.6], offsetTarget: [0, 0, 0.6],
-      ink: [0.1, 0.35, 0.85], inkTarget: [0.1, 0.35, 0.85],
+      ink: [...ink], inkTarget: [...ink],
     };
     document.fonts?.ready.then(() => {
       gl.deleteTexture(state.atlas);
