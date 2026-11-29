@@ -15,8 +15,7 @@ const translations = {
     "nav.work": "Work",
     "nav.contact": "Contact",
     "home.kicker": "Hi, I'm Paolo",
-    "home.title": "I'm an AI Engineer. I work between product and tech.",
-    "home.lead": "I look for problems worth solving and check whether AI can solve them better. The rest of the time I'm reading something, playing LoL or watching a series.",
+    "home.lead": "I'm an AI Engineer. I look for problems worth solving and check whether AI can solve them better. The rest of the time I'm reading something, playing LoL or watching a series.",
     "home.cta1": "About me",
     "home.cta2": "Work",
     "about.kicker": "About me",
@@ -82,32 +81,60 @@ function setLang(next) {
   history.replaceState(null, "", url);
   try { localStorage.setItem("lang", lang); } catch {}
   setProject(project);
+  rotator.setAttribute("aria-label", HEADLINES[lang][0]);
+  showHeadline(rotIdx, false);
   scrambleIn(panels[current]);
 }
 document.querySelectorAll(".lang button").forEach((b) =>
   b.addEventListener("click", () => setLang(b.dataset.lang))
 );
 
-// ---------- small-label scramble ----------
+// ---------- text scramble ----------
 const CHARS = "!<>-_\\/[]{}=+*^?#";
-function scrambleIn(panel) {
-  if (!panel || reduced) return;
-  panel.querySelectorAll("[data-scramble]").forEach((el) => {
-    const final = t(el.dataset.i18n);
-    const token = (el._token = Symbol());
-    const start = performance.now();
-    (function tick(now) {
-      if (el._token !== token) return;
-      const p = Math.min((now - start) / 500, 1);
-      const reveal = Math.floor(final.length * p);
-      let out = final.slice(0, reveal);
-      for (let i = reveal; i < final.length; i++)
-        out += final[i] === " " ? " " : CHARS[(Math.random() * CHARS.length) | 0];
-      el.textContent = p < 1 ? out : final;
-      if (p < 1) requestAnimationFrame(tick);
-    })(start);
-  });
+function scrambleText(el, final, dur = 500) {
+  const token = (el._token = Symbol());
+  if (reduced) { el.textContent = final; return; }
+  const start = performance.now();
+  (function tick(now) {
+    if (el._token !== token) return;
+    const p = Math.min((now - start) / dur, 1);
+    const reveal = Math.floor(final.length * p);
+    let out = final.slice(0, reveal);
+    for (let i = reveal; i < final.length; i++)
+      out += final[i] === " " ? " " : CHARS[(Math.random() * CHARS.length) | 0];
+    el.textContent = p < 1 ? out : final;
+    if (p < 1) requestAnimationFrame(tick);
+  })(start);
 }
+function scrambleIn(panel) {
+  panel?.querySelectorAll("[data-scramble]").forEach((el) => scrambleText(el, t(el.dataset.i18n)));
+}
+
+// ---------- rotating headline ----------
+const HEADLINES = {
+  es: ["Lanzando a prod desde 2020.", "Construyendo productos con IA.", "Entre producto y tecnología.", "Siempre aprendiendo algo nuevo."],
+  en: ["Shipping to prod since 2020.", "Building products with AI.", "Between product and tech.", "Always learning something new."],
+};
+const rotator = document.getElementById("rotator");
+const rotText = rotator.querySelector(".rot-text");
+let rotIdx = 0;
+let rotTimer = null;
+function showHeadline(i, animate = true) {
+  rotIdx = i % HEADLINES[lang].length;
+  const text = HEADLINES[lang][rotIdx];
+  if (animate) scrambleText(rotText, text, 700);
+  else { rotText._token = null; rotText.textContent = text; }
+}
+function startRotation() {
+  stopRotation();
+  if (reduced) return;
+  rotTimer = setInterval(() => showHeadline(rotIdx + 1), 3800);
+}
+function stopRotation() { clearInterval(rotTimer); rotTimer = null; }
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) stopRotation();
+  else if (current === 0) startRotation();
+});
 
 // ---------- projects ----------
 function setProject(i) {
@@ -175,6 +202,7 @@ function go(i, { push = true } = {}) {
     figEl.textContent = `FIG.0${i + 1} ${dither.shapes[i]}`;
   }
   scrambleIn(panel);
+  if (i === 0) { showHeadline(0); startRotation(); } else stopRotation();
   const url = new URL(location.href);
   url.hash = panel.id;
   history[push ? "pushState" : "replaceState"](null, "", url);
