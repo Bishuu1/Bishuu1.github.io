@@ -155,7 +155,7 @@ function layoutFor(i) {
       const cx = (r.left + r.width / 2) / w, cy = (r.top + r.height / 2) / h;
       return [at(cx), (0.5 - cy), (r.height / h) * 0.75];
     }
-    default: return [at(0.97), -0.36, 0.65]; // contact: tucked bottom-right, clear of the links
+    default: return [at(0.82), -0.22, 0.95];
   }
 }
 function applyLayout() {
