@@ -228,7 +228,8 @@ h1, h2 {
 
 /* contact (blue theme) */
 .columns {
-  display: grid; grid-template-columns: 1fr 1fr; gap: 32px; align-self: center;
+  display: grid; grid-template-columns: 1fr; gap: 32px; align-self: center; justify-self: center;
+  min-width: 240px;
   padding: 26px 28px; border-radius: 18px;
   background: linear-gradient(160deg, rgba(255,255,255,.78), rgba(255,255,255,.5));
   border: 1px solid var(--line);

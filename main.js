@@ -47,8 +47,6 @@ const translations = {
     "contact.lead": "If you have a problem you think AI could help with, or just want to chat, write me.",
     "contact.cta": "Write me",
     "contact.h1": "Social",
-    "contact.h2": "Direct",
-    "contact.cv": "Résumé (PDF)",
     "footer.hint": "or scroll to navigate",
   },
 };
