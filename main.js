@@ -143,7 +143,7 @@ function layoutFor(i) {
   // x positions are in uv units where the shorter side spans 1.
   const at = (fx) => (fx - 0.5) * aspect;
   switch (i) {
-    case 0: return [at(0.9), -0.3, 0.68]; // planet: bleeding off the bottom-right corner
+    case 0: return [at(0.82), -0.22, 0.95]; // planet: big, bleeding off the bottom-right corner (original spot)
     case 1: {
       // Fit the shape in the free space right of the text column.
       // A scale of 1 draws the shape roughly 0.95 * viewport-height wide.
