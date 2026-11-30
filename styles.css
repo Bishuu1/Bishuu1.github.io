@@ -53,29 +53,32 @@ body::after {
 
 a { color: inherit; text-decoration: none; }
 
-/* ---------- old TV: rounded tube, bezel, vignette, scanlines, glass ---------- */
+/* ---------- old TV: rounded tube, bezel, vignette, fine scanlines, glass ---------- */
 .crt { position: fixed; inset: 0; z-index: 3; pointer-events: none; }
 .crt::before {
   content: ""; position: absolute; inset: 0;
   background:
-    repeating-linear-gradient(to bottom, rgba(0, 0, 0, .05) 0 1px, transparent 1px 2px),
-    radial-gradient(ellipse at 50% 50%, transparent 55%, rgba(0, 0, 0, .2) 100%);
-}
-.crt::after {
-  content: ""; position: absolute; inset: 7px;
-  border-radius: 30px / 38px;
-  background: radial-gradient(120% 70% at 22% 6%, rgba(255, 255, 255, .12), transparent 45%);
-  box-shadow:
-    0 0 0 80px #0b0d17,                      /* bezel */
-    inset 0 0 50px 10px rgba(0, 0, 0, .22),  /* tube edge darkening */
-    inset 0 0 3px 1px rgba(0, 0, 0, .4);
+    repeating-linear-gradient(to bottom, rgba(0, 0, 0, .03) 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse at 50% 50%, transparent 60%, rgba(0, 0, 0, .16) 100%);
 }
 body[data-theme="light"] .crt::before {
   background:
-    repeating-linear-gradient(to bottom, rgba(0, 0, 0, .022) 0 1px, transparent 1px 2px),
-    radial-gradient(ellipse at 50% 50%, transparent 55%, rgba(0, 0, 0, .14) 100%);
+    repeating-linear-gradient(to bottom, rgba(0, 0, 0, .014) 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse at 50% 50%, transparent 62%, rgba(0, 0, 0, .1) 100%);
 }
-h1, h2 { text-shadow: 1px 0 rgba(255, 0, 80, .2), -1px 0 rgba(0, 170, 255, .2); }
+/* the tube: very round corners, edge shading and a curved glass highlight */
+.crt::after {
+  content: ""; position: absolute; inset: 8px;
+  border-radius: 56px / 70px;
+  background:
+    radial-gradient(140% 90% at 30% 0%, rgba(255, 255, 255, .13), transparent 42%),
+    radial-gradient(120% 120% at 50% 50%, transparent 70%, rgba(0, 0, 0, .12) 100%);
+  box-shadow:
+    0 0 0 90px #0b0d17,                     /* bezel */
+    inset 0 0 70px 16px rgba(0, 0, 0, .2),  /* edges fall off into the curve */
+    inset 0 0 2px 1px rgba(0, 0, 0, .45);
+}
+h1, h2 { text-shadow: .6px 0 rgba(255, 0, 80, .14), -.6px 0 rgba(0, 170, 255, .14); }
 ::selection { background: #0a5fd1; color: #fff; }
 
 #gl {
@@ -254,7 +257,7 @@ kbd {
 
 /* ---------- mobile ---------- */
 @media (max-width: 860px) {
-  .crt::after { inset: 4px; border-radius: 18px / 22px; }
+  .crt::after { inset: 5px; border-radius: 26px / 32px; }
   .app { height: auto; min-height: 100svh; overflow: visible; }
   .top { grid-template-columns: 1fr auto; row-gap: 14px; }
   .tabs { grid-column: 1 / -1; order: 3; gap: 22px; }

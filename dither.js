@@ -106,7 +106,7 @@
 
       // Atmospheric dotted clouds drifting behind everything.
       float n = fbm(suv * 2.2 + vec2(uTime * 0.025, uTime * 0.01));
-      float lum = smoothstep(0.58, 0.9, n) * 0.28 + 0.012;
+      float lum = smoothstep(0.58, 0.9, n) * 0.28; // no base grid: an even dot grid moires under the CRT warp
 
       vec2 uv = (suv - uOffset.xy) / uOffset.z;
       vec3 ro = vec3(0.0, 0.0, 3.1);
@@ -140,7 +140,8 @@
   const DISPLAY = `
     precision highp float;
     uniform vec2 uRes, uMousePx;
-    uniform float uTime, uCell, uAscii, uGlitch, uGlyphs, uDpr, uCurve, uCrt;
+    uniform float uTime, uCell, uAscii, uGlitch, uGlyphs, uDpr, uCrt;
+    uniform vec2 uWarp;
     uniform vec3 uInk;
     uniform sampler2D uLum, uAtlas;
 
@@ -170,31 +171,39 @@
       return ink;
     }
 
+    // CRT treatment adapted from Timothy Lottes' public-domain
+    // "CRT styled scan-line shader" (libretro glsl-shaders/crt/crt-lottes.glsl):
+    // anisotropic warp + gaussian scanlines, kept deliberately subtle here.
+    vec2 warp(vec2 uv) {
+      vec2 pos = uv * 2.0 - 1.0;
+      pos *= vec2(1.0 + pos.y * pos.y * uWarp.x, 1.0 + pos.x * pos.x * uWarp.y);
+      return pos * 0.5 + 0.5;
+    }
+    float gaus(float pos, float scale) { return exp2(scale * pos * pos); }
+
     void main() {
-      // CRT glass curvature (barrel distortion)
-      vec2 uv = gl_FragCoord.xy / uRes;
-      vec2 cc = uv - 0.5;
-      vec2 ca = cc * vec2(uRes.x / uRes.y, 1.0);
-      cc *= 1.0 + uCurve * dot(ca, ca);
-      uv = cc + 0.5;
+      vec2 uv = warp(gl_FragCoord.xy / uRes);
       if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) { gl_FragColor = vec4(0.0); return; }
       vec2 frag = uv * uRes;
+      vec2 cc = uv - 0.5;
 
-      // chromatic aberration, stronger towards the edges
-      float ab = (0.5 + 2.2 * length(cc)) * uDpr * uCrt;
+      // faint colour fringing, only towards the edges of the tube
+      float ab = dot(cc, cc) * 4.0 * uDpr * uCrt;
       vec3 ink3 = vec3(inkAt(frag + vec2(ab, 0.0)), inkAt(frag), inkAt(frag - vec2(ab, 0.0)));
 
-      // phosphor glow bleeding from neighbouring cells
+      // soft phosphor glow from neighbouring cells
       float o = uCell * 1.5;
       float glow = (lumAt(frag + vec2(o, 0.0)) + lumAt(frag - vec2(o, 0.0)) +
-                    lumAt(frag + vec2(0.0, o)) + lumAt(frag - vec2(0.0, o))) * 0.25 * 0.2;
+                    lumAt(frag + vec2(0.0, o)) + lumAt(frag - vec2(0.0, o))) * 0.25 * 0.12;
 
-      // scanlines, a slow rolling bright band and a faint flicker
-      float scan = 1.0 - uCrt * 0.22 * (0.5 - 0.5 * sin(frag.y * 3.14159 / uDpr)); // 2 css px period
-      float bx = (fract(uv.y + uTime * 0.06) - 0.5) * 9.0;
-      float band = exp(-bx * bx);
-      float flicker = 0.985 + 0.015 * sin(uTime * 57.0);
-      ink3 = clamp(ink3 * scan * (1.0 + 0.14 * uCrt * band) * flicker + glow * uCrt, 0.0, 1.0);
+      // gaussian scanlines on a virtual 3-css-px line pitch (Lottes hardScan = -8)
+      float lineH = 3.0 * uDpr;
+      float dst = fract(frag.y / lineH) - 0.5;
+      float scan = mix(1.0, 0.55 + 0.45 * gaus(dst, -8.0), uCrt * 0.5);
+
+      // fade out right at the warped screen edge, like the tube's end of picture
+      vec2 edge = smoothstep(0.0, 0.012, uv) * smoothstep(0.0, 0.012, 1.0 - uv);
+      ink3 = clamp((ink3 * scan + glow * uCrt) * edge.x * edge.y, 0.0, 1.0);
 
       float a = max(ink3.r, max(ink3.g, ink3.b));
       gl_FragColor = vec4(uInk * ink3, a);
@@ -378,7 +387,9 @@
       gl.uniform2f(du.uMousePx, ...state.mousePx);
       gl.uniform1f(du.uTime, time);
       gl.uniform1f(du.uDpr, state.dpr);
-      gl.uniform1f(du.uCurve, state.w < 900 * state.dpr ? 0.05 : 0.08);
+      // Lottes defaults are (0.031, 0.041); pushed further for a rounder tube.
+      if (state.w < 900 * state.dpr) gl.uniform2f(du.uWarp, 0.03, 0.04);
+      else gl.uniform2f(du.uWarp, 0.07, 0.09);
       gl.uniform1f(du.uCrt, state.crt);
       gl.uniform1f(du.uCell, BASE_CELL * state.dpr * (1 + 1.6 * bump));
       gl.uniform1f(du.uAscii, Math.min(1, bump * 1.3));

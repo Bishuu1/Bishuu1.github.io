@@ -124,7 +124,7 @@ works.forEach((a, i) => {
 // ---------- 3D dots ----------
 const INK = { light: [0.04, 0.37, 0.82], blue: [0.93, 0.96, 1.0] };
 // CRT effect strength per theme: full on blue, softer on light so text stays readable.
-const CRT = { light: 0.4, blue: 1 };
+const CRT = { light: 0.35, blue: 0.7 };
 // Which 3D shape each panel shows (indices into dither.shapes):
 // home = planet, about = gyroid, work = metaballs, contact = mandelbulb.
 const SHAPE_FOR = [3, 1, 2, 0];
